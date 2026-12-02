@@ -11,7 +11,8 @@ def snow_depth(along, downwind):
 def sample(sample_id, transect, along, downwind, stage, depth=None):
     return {
         "sample_id": sample_id, "survey_round": "YL-1129-S09",
-        "transect": transect, "along_fence_m": along, "downwind_m": downwind, "split": stage, "depth_cm": depth,
+        "transect": transect, "along_fence_m": along, "downwind_m": downwind, "split": stage,
+        "depth_cm": depth, "depth_floor_cm": None,
     }
 
 

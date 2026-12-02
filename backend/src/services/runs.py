@@ -32,8 +32,12 @@ def submit(body, actor):
     if not control["min"] <= body.parameter <= control["max"]:
         raise HTTPException(422, f"「{control['label']}」超出允许范围。")
     with Session.begin() as db:
-        datasets.require(db, body.dataset_id)
-        run = Run(dataset_id=body.dataset_id, label=body.label, parameter=body.parameter, actor=actor)
+        dataset = datasets.require(db, body.dataset_id)
+        # 接单即锁定读数版本：此后的补交只登记为新数据版本，不进入本计算单。
+        run = Run(
+            dataset_id=body.dataset_id, dataset_checksum=dataset.checksum,
+            label=body.label, parameter=body.parameter, actor=actor,
+        )
         db.add(run)
         db.flush()
         record(db, actor, "run_queued", run.id)

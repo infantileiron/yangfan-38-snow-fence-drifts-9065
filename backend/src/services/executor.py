@@ -43,7 +43,14 @@ def claim():
         run.started_at = utcnow()
         run.attempts += 1
         dataset = db.get(Dataset, run.dataset_id)
-        return run.id, run.lease, run.parameter, dataset.rows
+        if dataset is None or (run.dataset_checksum is not None and dataset.checksum != run.dataset_checksum):
+            # 旧计算重试也不改换读数版本：版本不符即停止，而不是换用新读数。
+            run.status = Stage.FAILED.value
+            run.error = "读数版本与接单时不一致，本次计算已停止。请确认数据版本后重新提交计算单。"
+            run.finished_at = utcnow()
+            record(db, "worker", "run_failed", run.id)
+            return None
+        return run.id, run.lease, run.parameter, dataset.rows, dataset.checksum
 
 
 def verify_result(result):
@@ -62,12 +69,14 @@ def verify_result(result):
 
 
 def execute(job):
-    run_id, lease, parameter, rows = job
+    run_id, lease, parameter, rows, checksum = job
     artifact = None
     result = None
     error = None
     try:
-        result = verify_result(analyze(rows, parameter))
+        result = analyze(rows, parameter)
+        result["dataset_checksum"] = checksum
+        result = verify_result(result)
         artifact = f"{run_id}-{lease}.csv"
         path = ARTIFACTS / artifact
         temporary = path.with_suffix(".tmp")
